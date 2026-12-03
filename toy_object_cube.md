@@ -1,0 +1,45 @@
+- // Toy object for the applicability check: psi(x) = x^3 on the real numbers.
+- // Written by hand from the mathematics, independently of the statements it is checked against:
+- //   S1 Definition of 'bijective' (snippet 124): should apply.
+- //   S2 Definition of 'diffeomorphism' (snippet 125): premise violated; since S2 is a definition, psi is not a diffeomorphism.
+- // Example environment: given = written by hand, input to the checker. claimed = reference answers, never read by
+- // the checker. Derived facts live only in pyirk (written by the checker), not in FNL.
+- // x and y are bound by FORALL: they are the arguments of the defining equations, not objects of the example.
+
+- There is an example ('toy cube function'):
+    - verbal summary: psi(x) = x^3 is a smooth bijection of the real numbers whose inverse is not differentiable at 0, so psi is not a diffeomorphism.
+    - related to: 'bijective', 'diffeomorphism'
+    - given:
+        - 'psi' is instance of 'general function'
+        - 'psi' 'has domain' 'set of real numbers'
+        - 'psi' 'has codomain' 'set of real numbers'
+        - FORALL 'x':
+            - where:
+                - 'x' is instance of 'real number'
+            - There is an equation ('toy cube'):
+                - full source code: 'psi'('x') == 'x' ^ 3
+        - 'psi_inv' is instance of 'general function'
+        - 'psi_inv' 'has domain' 'set of real numbers'
+        - 'psi_inv' 'has codomain' 'set of real numbers'
+        - FORALL 'y':
+            - where:
+                - 'y' is instance of 'real number'
+            - There is an equation ('toy cube root'):
+                - // defines the real cube root without a fraction (y ^ (1/3) is ambiguous for y < 0, and the converter
+                - // cannot render rationals); unique because x -> x^3 is bijective on the real numbers
+                - full source code: 'psi_inv'('y') ^ 3 == 'y'
+        - 'psi' 'has inverse mapping' 'psi_inv'
+        - 'psi' has the property 'injective'
+        - 'psi' has the property 'surjective'
+        - 'psi' 'has differentiability class' 1
+        - // psi is even C^infinity; 'has differentiability class' is read as a lower bound
+        - 'psi_inv' has the property 'continuous'
+        - // psi_inv is continuous but not differentiable at y = 0
+        - NOT
+            - 'psi_inv' 'has differentiability class' 1
+        - // 'psi' is deliberately not declared 'bijective': S1 has to derive it
+    - claimed:
+        - // source: hand-worked reference answers, not from the book
+        - 'psi' has the property 'bijective'
+        - NOT
+            - 'psi' 'is secondary instance of' 'diffeomorphism'

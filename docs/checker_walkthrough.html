@@ -1,0 +1,306 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Toy Checker Walkthrough</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* layout: one reading column, steps follow the data flow of checker.py; diagrams and tables scroll on their own */
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --fg: #1b1f27; --muted: #5a6273; --line: #d9dde5;
+  --accent: #2f5fb3; --code-bg: #eef1f6;
+  --true: #1f7a4d; --true-bg: #e3f3ea; --false: #b3261e; --false-bg: #fbe5e3;
+  --unk: #8a6400; --unk-bg: #fbf0d4; --oos: #5a6273; --oos-bg: #e8eaef;
+  --f-head: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12151b; --surface: #1a1e26; --fg: #e4e7ee; --muted: #9aa3b5; --line: #2d3340;
+  --accent: #7ea6ef; --code-bg: #222835;
+  --true: #6fd1a0; --true-bg: #173326; --false: #f19a93; --false-bg: #3a1c1a;
+  --unk: #e9c46a; --unk-bg: #352c14; --oos: #aab2c2; --oos-bg: #262b35; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12151b; --surface: #1a1e26; --fg: #e4e7ee; --muted: #9aa3b5; --line: #2d3340;
+  --accent: #7ea6ef; --code-bg: #222835;
+  --true: #6fd1a0; --true-bg: #173326; --false: #f19a93; --false-bg: #3a1c1a;
+  --unk: #e9c46a; --unk-bg: #352c14; --oos: #aab2c2; --oos-bg: #262b35; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.6; }
+.wrap { max-width: 860px; margin: 0 auto; padding-block: 40px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 40px; }
+header { display: grid; gap: 8px; }
+.eyebrow { font: 500 12px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+h1 { font: 600 34px/1.15 var(--f-head); margin: 0; text-wrap: balance; }
+h2 { font: 600 22px/1.25 var(--f-head); margin: 0; text-wrap: balance; }
+h3 { font: 600 16px/1.3 var(--f-head); margin: 0; }
+p, li { max-width: 68ch; }
+p { margin: 0; }
+section { display: grid; gap: 14px; min-width: 0; }
+.lead { color: var(--muted); font-size: 16px; }
+code { font-family: var(--f-mono); font-size: .88em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+.ref { font: 400 12px var(--f-mono); color: var(--muted); }
+.diagram { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; overflow-x: auto; }
+.diagram pre.mermaid { margin: 0; background: none; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; background: var(--surface); }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 12px var(--f-mono); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+td.mono, .mono { font-family: var(--f-mono); font-size: 13px; }
+.chip { display: inline-block; font: 500 12px/1.6 var(--f-mono); padding: 0 8px; border-radius: 999px; white-space: nowrap; }
+.t { color: var(--true); background: var(--true-bg); }
+.f { color: var(--false); background: var(--false-bg); }
+.u { color: var(--unk); background: var(--unk-bg); }
+.o { color: var(--oos); background: var(--oos-bg); }
+.note { border-left: 3px solid var(--unk); padding: 4px 0 4px 14px; color: var(--fg); }
+.note strong { color: var(--unk); }
+ul, ol { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; gap: 6px; min-width: 0; }
+.box p { font-size: 14px; }
+a { color: var(--accent); }
+@media (max-width: 480px) { h1 { font-size: 27px; } }
+</style>
+
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">checker.py · toy ψ(x) = x³</div>
+  <h1>How the toy checker decides</h1>
+  <p class="lead">One proposition at a time: read it into parts, collect what is known about the example, try every way of plugging example objects into the setting, then evaluate the premise. Every step is shown with the real diffeomorphism case (FNL l5602).</p>
+</header>
+
+<section>
+  <h2>The whole flow</h2>
+  <p>Box numbers: F = flow, T = truth lookup, B = binding, V = verdict. <code>main.py</code> does four calls. Everything else in <code>checker.py</code> is a helper of one of them.</p>
+  <div class="diagram"><pre class="mermaid">
+flowchart LR
+  A["F1 · toy_object_cube.md<br/>'given' + 'claimed'"] --> F["F2 · Facts(example)<br/>what is known"]
+  B["F3 · FNL proposition item<br/>setting / premise / assertion"] --> P["F4 · Proposition.read(item)<br/>split into atoms"]
+  F --> C["F5 · check(prop, facts)"]
+  P --> C
+  C --> R["F6 · list of Result<br/>one per binding"]
+  R --> REP["F7 · report()<br/>printed text"]
+  R --> CMP["F8 · compare_with_claimed()<br/>confirmed / contradicted"]
+  A -. "'claimed' only here" .-> CMP
+  </pre></div>
+  <p>An <strong>atom</strong> is one pyirk statement as a tuple <code>(subject, relation, object)</code>, for example <code>(psi, R16 has property, injective)</code>. The checker only ever works with atoms. Anything bigger (equations, FORALL scopes, NOT with two atoms) is outside the fragment and counts as unknown.</p>
+</section>
+
+<section>
+  <h2>Step 1 · Facts: what is known about ψ</h2>
+  <p class="ref">class Facts, checker.py:132</p>
+  <p>The constructor sorts the <code>given</code> scope of the example into buckets:</p>
+  <div class="scroll"><table>
+    <tr><th>Bucket</th><th>Filled from</th><th>Toy content</th></tr>
+    <tr><td class="mono">local</td><td>variables created in <code>given</code></td><td class="mono">psi, psi_inv</td></tr>
+    <tr><td class="mono">pos</td><td>atoms directly in <code>given</code> + R4 types of the local objects</td><td class="mono">psi has domain ℝ, psi has property injective, psi has inverse mapping psi_inv, psi is instance of general function, …</td></tr>
+    <tr><td class="mono">neg</td><td>NOT subscopes that hold exactly one atom</td><td class="mono">psi_inv has differentiability class 1</td></tr>
+    <tr><td class="mono">ignored</td><td>all other subscopes</td><td class="mono">the two FORALL scopes with the equations</td></tr>
+    <tr><td class="mono">universe</td><td>local objects + every item that appears as an object in <code>given</code></td><td class="mono">psi, psi_inv, set of real numbers, injective, surjective, continuous</td></tr>
+  </table></div>
+  <p>The universe is the pool of things a setting variable may be bound to. It also contains the property items (<code>injective</code>, …). That is harmless: they fail the type filter in step 3, but it is sloppy.</p>
+
+  <h3>Facts.truth(s, r, o): three-valued lookup</h3>
+  <p class="ref">checker.py:187 (truth), 196 (_truth)</p>
+  <div class="diagram"><pre class="mermaid">
+flowchart TD
+  S(["T1 · atom s r o, variables already replaced"]) --> L{"T2 · s is a literal?"}
+  L -- yes --> U1["T3 · unknown"]
+  L -- no --> T{"T4 · r is R4 or R30<br/>(type atom)?"}
+  T -- yes --> TT{"T5 · o among classes of s<br/>incl. R3 superclasses?"}
+  TT -- yes --> TR1["T6 · true"]
+  TT -- no --> NT{"T7 · o or a superclass of o<br/>excluded by a NOT in given?"}
+  NT -- yes --> FT["T7a · false"]
+  NT -- no --> U2["T7b · unknown"]
+  T -- no --> PO{"T8 · triple (s, r, o) in pos?"}
+  PO -- yes --> TR2["T9 · true"]
+  PO -- no --> NE{"T10 · triple (s, r, o) in neg?"}
+  NE -- yes --> FA["T11 · false"]
+  NE -- no --> GL{"T12 · s is global and the graph has<br/>the statement s r o <i>unscoped</i>?"}
+  GL -- yes --> TR3["T13 · true"]
+  GL -- no --> U3["T14 · unknown"]
+  U3 -.-> SY["T15 · if r is symmetrical (R42):<br/>same lookup again for o r s"]
+  </pre></div>
+  <p><strong>Reading "in pos?" (T8):</strong> <code>pos</code> is a set of atoms known to be true, stored as triples of uris. The question is: does exactly this triple, after the variables are replaced, occur in <code>given</code> (or is it a type of psi/psi_inv)? It is an exact lookup without any reasoning. Example: <code>(psi, has property, injective)</code> is in pos; <code>(psi, has property, bijective)</code> is not, although it follows from S1.</p>
+  <p>The last branch is how <code>ℝ has property open</code> becomes true: it is an asserted statement about the global item <code>set of real numbers</code>. Statements that sit inside some other proposition's premise are hypotheses, so they are skipped (<code>is_scoped</code> checks for the R20 qualifier).</p>
+  <p>False only ever comes from <code>neg</code>, so in the toy exactly one atom can be false: <code>psi_inv has differentiability class 1</code>. For type atoms (T7) a negation also covers subclasses: <code>NOT (s R4 c0)</code> with <code>c1 R3 c0</code> makes <code>s R4 c1</code> false too (negation inherits downward, positive types upward).</p>
+</section>
+
+<section>
+  <h2>Step 2 · Proposition.read: split the item</h2>
+  <p class="ref">checker.py:249</p>
+  <div class="grid2">
+    <div class="box"><h3>variables</h3><p>Items created in the setting scope: <code>M, N, psi, psi_inv</code>. These get bound in step 3.</p></div>
+    <div class="box"><h3>setting</h3><p>Atoms of the setting plus the R4 types of the variables (pyirk stores those outside the scope, hence <code>type_atoms</code>).</p></div>
+    <div class="box"><h3>premise / premise_other</h3><p>Plain atoms, plus subscopes. A NOT with one atom is kept as <code>("NOT", atom)</code>; any other subscope as <code>(scope, None)</code> = unknown.</p></div>
+    <div class="box"><h3>assertion / is_definition</h3><p>Assertion atoms; subscopes are only counted. <code>is_definition</code> switches on the equivalence reading in step 4.</p></div>
+  </div>
+  <p>For diffeomorphism l5602 this gives 4 variables, 11 setting atoms (7 written + the 4 variable types), 3 premise atoms and 1 assertion atom.</p>
+</section>
+
+<section>
+  <h2>Step 3 · Candidates and binding</h2>
+  <p class="ref">_candidates checker.py:303 · check checker.py:318</p>
+  <p><strong>Where M, N, psi, psi_inv come from:</strong> they are the variables of the FNL definition, not of the toy. The setting of l5602 reads <code>'M' is instance of 'set'</code>, <code>'M' has the property 'open'</code>, <code>'psi' 'has domain' 'M'</code>, … (the book's ψ: 𝓜 → 𝓝 between open sets). The toy objects psi, psi_inv and ℝ are what these variables get bound to. The names psi/psi_inv are the same on both sides, which is confusing: in the tables below, the left side of <code>:=</code> is always the FNL variable.</p>
+  <p><strong>Candidates</strong> are a cheap pre-filter per variable: keep the universe objects that have every R4 or R30 type the setting demands for that variable. Only types are used here, nothing else.</p>
+  <div class="scroll"><table>
+    <tr><th>Variable</th><th>Required type</th><th>Candidates</th></tr>
+    <tr><td class="mono">M</td><td class="mono">mathematical set</td><td class="mono">set of real numbers</td></tr>
+    <tr><td class="mono">N</td><td class="mono">mathematical set</td><td class="mono">set of real numbers</td></tr>
+    <tr><td class="mono">psi</td><td class="mono">general function</td><td class="mono">psi, psi_inv</td></tr>
+    <tr><td class="mono">psi_inv</td><td class="mono">general function</td><td class="mono">psi, psi_inv</td></tr>
+  </table></div>
+  <p><strong>Binding</strong> tries every combination (<code>itertools.product</code>): 1 × 1 × 2 × 2 = 4 bindings. For each, all 11 setting atoms are looked up with <code>truth()</code>. The atom that separates them is <code>psi 'has inverse mapping' psi_inv</code>:</p>
+  <div class="scroll"><table>
+    <tr><th>psi :=</th><th>psi_inv :=</th><th>Deciding setting atom</th><th>Setting</th><th>Outcome</th></tr>
+    <tr><td class="mono">psi</td><td class="mono">psi_inv</td><td class="mono">psi has inverse mapping psi_inv</td><td><span class="chip t">all true</span></td><td>matched → go to premise</td></tr>
+    <tr><td class="mono">psi</td><td class="mono">psi</td><td class="mono">psi has inverse mapping psi</td><td><span class="chip u">1 unknown</span></td><td>partial</td></tr>
+    <tr><td class="mono">psi_inv</td><td class="mono">psi</td><td class="mono">psi_inv has inverse mapping psi</td><td><span class="chip t">all true</span></td><td>matched via symmetry (R42) → go to premise</td></tr>
+    <tr><td class="mono">psi_inv</td><td class="mono">psi_inv</td><td class="mono">psi_inv has inverse mapping psi_inv</td><td><span class="chip u">1 unknown</span></td><td>partial</td></tr>
+  </table></div>
+  <div class="diagram"><pre class="mermaid">
+flowchart TD
+  B(["B1 · one binding"]) --> Q{"B2 · any setting atom false?"}
+  Q -- yes --> D["B3 · discard"]
+  Q -- no --> Z{"B4 · number of unknown setting atoms"}
+  Z -- "0" --> M["B5 · matched<br/>(premise is evaluated for each)"]
+  Z -- "≥ 1" --> P["B6 · partial<br/>(keep the one with fewest unknowns)"]
+  M --> E{"B7 · after all bindings:<br/>any matched?"}
+  P --> E
+  E -- yes --> R1["B8 · one Result per matched binding (step 4)"]
+  E -- "no, but a partial" --> R2["B9 · single Result: undecided,<br/>lists the unknown setting atoms"]
+  E -- "nothing at all" --> R3["B10 · single Result: out of scope"]
+  </pre></div>
+  <p>Partial bindings only matter when nothing matches fully. Here two bindings match, so the two partial ones are dropped silently. The second match (roles swapped) also gives a violated premise and derives <code>NOT (psi_inv is secondary instance of diffeomorphism)</code>, which is mathematically correct; 'claimed' has no entry for it.</p>
+  <p>For <code>bijective</code> both <code>f := psi</code> and <code>f := psi_inv</code> match the setting fully (nothing in it ties f to psi specifically). That is why the report shows a second, undecided result for <code>psi_inv</code>: we never said whether psi_inv is injective.</p>
+  <div class="note"><strong>Scaling:</strong> the number of bindings is the product of the candidate counts. Fine for 2 objects, explosive for a larger example. A real version would bind atom by atom and prune early.</div>
+</section>
+
+<section>
+  <h2>Step 4 · Premise and verdict</h2>
+  <p class="ref">_evaluate_premise checker.py:359</p>
+  <p>The premise is read as a conjunction. Each part gets a truth value under the binding; a single-atom NOT flips true and false and keeps unknown.</p>
+  <div class="scroll"><table>
+    <tr><th>Premise atom (bound)</th><th>Truth</th><th>Why</th></tr>
+    <tr><td class="mono">psi has property bijective</td><td><span class="chip u">unknown</span></td><td>not in <code>given</code>; S1 derives it, but there is no chaining</td></tr>
+    <tr><td class="mono">psi has differentiability class 1</td><td><span class="chip t">true</span></td><td>in <code>pos</code></td></tr>
+    <tr><td class="mono">psi_inv has differentiability class 1</td><td><span class="chip f">false</span></td><td>in <code>neg</code></td></tr>
+  </table></div>
+  <div class="diagram"><pre class="mermaid">
+flowchart TD
+  T(["V1 · truth values of all premise parts"]) --> F{"V2 · any false?"}
+  F -- yes --> V["V3 · premise violated"]
+  F -- no --> A{"V4 · all true?"}
+  A -- yes --> AP["V5 · applies<br/>derived: each assertion atom, positive"]
+  A -- no --> UN["V6 · undecided<br/>derived: nothing"]
+  V --> DEF{"V7 · definition and<br/>assertion is one atom?"}
+  DEF -- yes --> NEG["V8 · derived: NOT assertion atom<br/>(equivalence reading)"]
+  DEF -- no --> NS["V9 · no statement"]
+  </pre></div>
+  <p>One false part is enough, so the unknown <code>bijective</code> atom does not matter. Result: <span class="chip f">premise violated</span> and, since it is a definition, the derived atom <code>NOT (psi is secondary instance of diffeomorphism)</code>.</p>
+  <p>Only one-atom assertions are negated: <code>NOT (A AND B)</code> does not tell you which of A or B is false, so it cannot be stored as single negative atoms.</p>
+</section>
+
+<section>
+  <h2>Step 5 · Compare with 'claimed'</h2>
+  <p class="ref">compare_with_claimed checker.py:407</p>
+  <p>Only now is <code>claimed</code> read. Each claim (an atom, or a one-atom NOT) is looked up among the <code>derived</code> atoms of all results:</p>
+  <div class="scroll"><table>
+    <tr><th>Derived atom found?</th><th>Same sign?</th><th>Row</th></tr>
+    <tr><td>no</td><td>–</td><td><span class="chip o">not derived</span></td></tr>
+    <tr><td>yes</td><td>yes</td><td><span class="chip t">confirmed</span> (once per deriving proposition)</td></tr>
+    <tr><td>yes</td><td>no</td><td><span class="chip f">CONTRADICTED</span></td></tr>
+  </table></div>
+  <p>Toy run: <code>psi has property bijective</code> is confirmed twice (l1623 and l5536, the duplicate definition), <code>NOT psi is secondary instance of diffeomorphism</code> once.</p>
+</section>
+
+<section>
+  <h2>Weak spots</h2>
+  <ul>
+    <li>Type atoms are false only if <code>given</code> states the negation explicitly. A contradiction (positive and negative type for the same object) is not detected; the positive one wins.</li>
+    <li>Partial bindings are discarded as soon as one binding matches, so a reader of the report never sees them.</li>
+    <li><code>universe</code> includes property items; harmless now, but it inflates the product.</li>
+    <li>No chaining: <code>bijective</code> is derived by S1 but stays unknown inside S2.</li>
+    <li>The deciding fact (<code>NOT psi_inv has differentiability class 1</code>) is hand-written input.</li>
+  </ul>
+</section>
+
+</div>
+
+<!--claude-mermaid-runtime-begin:3477-->
+<style>.mermaid-diagram{margin-block:4px}.mermaid-diagram svg{display:block;margin:0 auto;max-width:100%;height:auto}</style>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>(function(){
+var CFG={"palettes":{"light":{"surface":"#f4efe4","text":"#42392e","line":"#8a7f6d","border":"#7a6c52","bg":"#fffdf8"},"dark":{"surface":"#262b34","text":"#f2f3f5","line":"#a8adb8","border":"#9aa4b8","bg":"#1f232b"}}};
+if(typeof mermaid==='undefined')return;
+var pres=Array.prototype.slice.call(document.querySelectorAll('pre.mermaid')).filter(function(p){if(p.hasAttribute('data-claude-mermaid-claimed'))return false;p.setAttribute('data-claude-mermaid-claimed','1');return true;});
+if(!pres.length)return;
+var mq=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
+var root=document.documentElement;
+var items=pres.map(function(pre){
+var mount=document.createElement('div');mount.className='mermaid-diagram';
+return {pre:pre,mount:mount,src:pre.textContent||''};
+});
+var seq=0;
+var renderGen=0;
+var lastKey='';
+function pageBg(fallback){
+var els=[document.body,document.documentElement];
+for(var i=0;i<els.length;i++){
+var c=els[i]&&getComputedStyle(els[i]).backgroundColor;
+if(c&&c!=='transparent'&&c!=='rgba(0, 0, 0, 0)')return c;
+}
+return fallback;
+}
+function render(){
+var theme=root.getAttribute('data-theme');
+var dark=theme==='dark'||(!!(mq&&mq.matches)&&theme!=='light');
+var pal=dark?CFG.palettes.dark:CFG.palettes.light;
+var bg=pageBg(pal.bg);
+var key=(dark?'d':'l')+'|'+bg;
+if(key===lastKey)return;
+lastKey=key;
+var gen=++renderGen;
+var font=getComputedStyle(document.body).fontFamily||'sans-serif';
+var nat={useMaxWidth:false};
+mermaid.initialize({
+startOnLoad:false,securityLevel:'strict',theme:'base',
+flowchart:nat,sequence:nat,er:nat,state:nat,class:nat,pie:nat,
+gantt:nat,journey:nat,timeline:nat,gitGraph:nat,mindmap:nat,xyChart:nat,
+quadrantChart:nat,sankey:nat,c4:nat,requirement:nat,block:nat,
+packet:nat,kanban:nat,architecture:nat,radar:nat,
+themeVariables:{background:bg,mainBkg:pal.surface,primaryColor:pal.surface,
+primaryTextColor:pal.text,lineColor:pal.line,primaryBorderColor:pal.border,
+nodeBorder:pal.border,clusterBorder:pal.border,edgeLabelBackground:bg,
+clusterBkg:'rgba(127,127,127,0.07)',titleColor:pal.text,
+darkMode:dark,rowOdd:bg,rowEven:'rgba(127,127,127,0.07)',
+attributeBackgroundColorOdd:bg,attributeBackgroundColorEven:'rgba(127,127,127,0.07)',
+fontSize:'16px',fontFamily:font},
+themeCSS:'.node rect, .node circle, .node polygon, .node path, .cluster rect { stroke-width: 2px; }'
+});
+items.forEach(function(it){
+var id='claude-mermaid-'+seq++;
+mermaid.render(id,it.src).then(function(r){
+if(gen!==renderGen)return;
+var prev=it.pre.previousElementSibling;
+if(prev&&prev.className==='mermaid-diagram'&&prev!==it.mount)return;
+it.mount.innerHTML=r.svg;
+if(!it.mount.parentNode)it.pre.parentNode.insertBefore(it.mount,it.pre);
+it.pre.style.display='none';
+},function(){
+var scratch=document.getElementById(id);
+if(scratch)scratch.parentNode.removeChild(scratch);
+scratch=document.getElementById('d'+id);
+if(scratch)scratch.parentNode.removeChild(scratch);
+if(gen!==renderGen)return;
+if(it.mount.parentNode)it.mount.parentNode.removeChild(it.mount);
+it.pre.style.display='';
+});
+});
+}
+render();
+if(mq&&mq.addEventListener)mq.addEventListener('change',render);
+if(typeof MutationObserver!=='undefined')new MutationObserver(render).observe(root,{attributes:true,attributeFilter:['data-theme']});
+})();</script>
+<!--claude-mermaid-runtime-end-->
+
+</body></html>

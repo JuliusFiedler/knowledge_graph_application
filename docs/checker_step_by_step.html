@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checker Step by Step</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* VOICE: clinical lab notebook for one function call chain, calm and exact
+   IDEA: a trace printout: each step shows the code, then what it did with psi(x) = x^3
+   PICTURE: live tracers (candidate grid, truth ladder, binding explorer) carry each step
+   COLOUR and TYPE: steel panel, ink, white; green/amber/red only for true/unknown/false; Inter Tight + Inter + mono for code
+   LAYOUT: one column up to 980px, step bands full width, code beside trace above 860px */
+:root{color-scheme:light dark;
+  --bg:light-dark(#eef1f4,#111417);--panel:light-dark(#ffffff,#1a1f24);--steel:light-dark(#d5dbe0,#262d34);
+  --ink:light-dark(#14181c,#e6eaee);--muted:light-dark(#56606b,#9aa6b2);--line:light-dark(#c9d0d7,#2f3740);
+  --accent:light-dark(#1d4f91,#8fb6ef);--code:light-dark(#f3f5f7,#151a1f);
+  --t:light-dark(#17703f,#74d6a0);--tbg:light-dark(#dff2e7,#173327);
+  --f:light-dark(#c0221a,#ff9a90);--fbg:light-dark(#fbe3e1,#3b1b19);
+  --u:light-dark(#8a6100,#f0c65e);--ubg:light-dark(#fbefcf,#352b12);
+  --n:light-dark(#56606b,#a9b3bd);--nbg:light-dark(#e6e9ed,#252b31)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:980px;margin:0 auto;padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}
+header{padding-block:40px 18px}
+h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05}
+h2{font-size:26px;line-height:1.15}
+h3{font-size:17px;line-height:1.3}
+p{margin:0;max-width:70ch}
+.lead{color:var(--muted);font-size:17px;margin-top:10px}
+nav.steps{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav.steps .wrap{display:flex;gap:6px;overflow-x:auto;padding-block:10px}
+nav.steps a{flex:none;text-decoration:none;color:var(--ink);background:var(--steel);border-radius:6px;padding:6px 11px;font-size:14px;font-weight:500}
+nav.steps a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+section.step{padding-block:36px;border-bottom:1px solid var(--line)}
+.head{display:flex;gap:14px;align-items:baseline;margin-bottom:14px}
+.num{font:700 15px "Inter Tight",sans-serif;color:var(--panel);background:var(--ink);border-radius:6px;padding:2px 9px;flex:none}
+.body{display:grid;gap:16px}
+.two{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:grid;gap:10px;align-content:start}
+.cap{font-size:13px;color:var(--muted)}
+pre{margin:0;overflow-x:auto;background:var(--code);border:1px solid var(--line);border-radius:6px;padding:12px;font:13px/1.55 "JetBrains Mono",Consolas,monospace}
+code{font:0.88em "JetBrains Mono",Consolas,monospace;background:var(--code);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}
+pre code{background:none;padding:0;overflow-wrap:normal}
+.loc{font-size:13px;color:var(--muted)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:13px}
+td.c{text-align:center}
+.m{font-family:"JetBrains Mono",Consolas,monospace;font-size:13px}
+.chip{display:inline-block;font:500 12px/1.7 "JetBrains Mono",monospace;padding:0 8px;border-radius:999px;white-space:nowrap}
+.true{color:var(--t);background:var(--tbg)}.false{color:var(--f);background:var(--fbg)}
+.unknown{color:var(--u);background:var(--ubg)}.none{color:var(--n);background:var(--nbg)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button{font:500 14px Inter,sans-serif;min-height:40px;padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.ladder{display:grid;gap:6px}
+.rung{display:grid;grid-template-columns:3.2em minmax(0,1fr);column-gap:10px;row-gap:2px;align-items:baseline;padding:7px 10px;border:1px solid var(--line);border-radius:6px;opacity:.42}
+.rung.on{opacity:1;background:var(--panel);border-color:var(--accent)}
+.rung b{font:600 13px "JetBrains Mono",monospace;color:var(--muted)}
+.rung .ans{grid-column:2;font-weight:600;color:var(--accent);overflow-wrap:anywhere}
+.rung .ans:empty{display:none}
+.result{font-weight:600}
+.note{border-left:3px solid var(--u);padding:2px 0 2px 12px}
+ul{margin:0;padding-left:20px;display:grid;gap:4px}
+@media (prefers-reduced-motion:no-preference){.rung{transition:opacity .2s,background .2s}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}}
+</style>
+</head>
+<body>
+
+<header class="wrap">
+  <h1>Checker step by step</h1>
+  <p class="lead">What <code>checker.py</code> does with one proposition, in the order it happens. The running example is the definition of diffeomorphism (FNL l5602) checked against the toy ψ(x) = x³. Line numbers refer to the current <code>checker.py</code>.</p>
+</header>
+
+<nav class="steps" aria-label="Steps"><div class="wrap">
+  <a href="#outcomes">Outcomes</a><a href="#s1">1 Candidates</a><a href="#s2">2 Truth</a><a href="#s3">3 Binding</a><a href="#s4">4 Premise</a><a href="#s5">5 Verdict</a><a href="#s6">6 Compare</a>
+</div></nav>
+
+<main class="wrap">
+
+<section class="step" id="outcomes">
+  <div class="head"><h2>Possible outcomes at a glance</h2></div>
+  <div class="body">
+    <p>One proposition, one example. The four outcomes are <span class="chip true">holds</span> (<code>Verdict.APPLIES</code>), <span class="chip false">violated</span> (<code>PREMISE_VIOLATED</code>), <span class="chip none">out of scope</span> (<code>OUT_OF_SCOPE</code>) and <span class="chip unknown">unknown</span> (<code>UNDECIDED</code>). Boxes A12 to A15 run once per valid binding, so one proposition can give several results.</p>
+    <div class="card scroll"><pre class="mermaid" id="outcomeChart">
+flowchart TD
+  A1(["A1 · proposition + facts of the example"]) --> A2{"A2 · every setting variable has<br/>at least one type-matching candidate?"}
+  A2 -- no --> O1["OUT OF SCOPE"]
+  A2 -- yes --> A3["A3 · next combination of candidates:<br/>replace the variables in the setting atoms"]
+  A3 --> A4{"A4 · any setting atom false?"}
+  A4 -- yes --> A5["A5 · discard combination"]
+  A4 -- no --> A6{"A6 · all setting atoms true?"}
+  A6 -- yes --> A7["A7 · valid binding"]
+  A6 -- no --> A8["A8 · partial binding"]
+  A5 --> A9{"A9 · more combinations?"}
+  A7 --> A9
+  A8 --> A9
+  A9 -- yes --> A3
+  A9 -- no --> A10{"A10 · at least one valid binding?"}
+  A10 -- no --> A11{"A11 · at least one partial binding?"}
+  A11 -- yes --> U1["UNKNOWN<br/>setting not decidable"]
+  A11 -- no --> O2["OUT OF SCOPE<br/>every combination has a false setting atom"]
+  A10 -- yes --> A12["A12 · per valid binding:<br/>replace variables, evaluate premise parts"]
+  A12 --> A13{"A13 · any premise part false?"}
+  A13 -- yes --> V["VIOLATED"]
+  A13 -- no --> A14{"A14 · all premise parts true?"}
+  A14 -- yes --> H["HOLDS<br/>derive the assertion atoms"]
+  A14 -- no --> U2["UNKNOWN<br/>premise not decidable"]
+  V --> A15{"A15 · definition with<br/>a one-atom assertion?"}
+  A15 -- yes --> N1["derive NOT assertion"]
+  A15 -- no --> N2["no statement"]
+  classDef holds fill:#dff2e7,stroke:#17703f,color:#14181c
+  classDef viol fill:#fbe3e1,stroke:#c0221a,color:#14181c
+  classDef unk fill:#fbefcf,stroke:#8a6100,color:#14181c
+  classDef oos fill:#e6e9ed,stroke:#56606b,color:#14181c
+  class H holds
+  class V viol
+  class U1,U2 unk
+  class O1,O2 oos
+</pre></div>
+    <p class="cap">A truth value here always means the three-valued lookup from step 2: a part is false only if the example states its negation (or, for a negated premise part, the atom itself).</p>
+  </div>
+</section>
+
+<section class="step" id="s1">
+  <div class="head"><span class="num">1</span><h2>Candidates: who may fill each variable</h2></div>
+  <div class="body">
+    <p>The proposition's setting has variables: <code>M</code>, <code>N</code>, <code>psi</code>, <code>psi_inv</code> (the book's ψ: 𝓜 → 𝓝). <code>Proposition.read</code> (l249) takes them from the setting scope with <code>get_items_for_scope()</code>. Each variable needs a list of example objects it could stand for.</p>
+    <div class="two">
+      <div class="card">
+        <h3>a) The pool: <code>facts.universe</code></h3>
+        <pre><code># Facts.__init__, l159
+referenced = [o for (_, _, o) in given_atoms
+              if isinstance(o, p.Item)]
+self.universe = list({e.uri: e for e in
+                      self.local + referenced}.values())</code></pre>
+        <p class="cap">Local objects of the example plus every item that appears as an object in <code>given</code>, without duplicates.</p>
+      </div>
+      <div class="card">
+        <h3>b) The filter: required types</h3>
+        <pre><code># _candidates, l303
+required = [cls for (s, r, cls) in prop.setting
+            if s is var and r.short_key in TYPE_RELATIONS]
+cands = []
+for obj in facts.universe:
+    if all(facts.truth(obj, p.R4, cls) == Truth.TRUE
+           for cls in required):
+        cands.append(obj)
+return cands</code></pre>
+        <p class="cap">Keep an object only if it has every type the setting asks of this variable. The type test uses <code>truth</code> (step 2, branch T4–T7).</p>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Result for diffeomorphism</h3>
+      <div class="scroll"><table>
+        <thead><tr><th>universe object</th><th>where it comes from</th><th class="c">M<br><span class="cap">mathematical set</span></th><th class="c">N<br><span class="cap">mathematical set</span></th><th class="c">psi<br><span class="cap">general function</span></th><th class="c">psi_inv<br><span class="cap">general function</span></th></tr></thead>
+        <tbody id="candRows"></tbody>
+      </table></div>
+      <p class="cap">✓ = candidate. The property items get in through atoms like <code>psi has property injective</code>; they never pass a type filter here, but they do sit in the pool.</p>
+    </div>
+  </div>
+</section>
+
+<section class="step" id="s2">
+  <div class="head"><span class="num">2</span><h2>Truth: looking up one atom</h2></div>
+  <div class="body">
+    <p><code>facts.truth(s, r, o)</code> (l187) answers true, false or unknown for one atom whose variables are already replaced. It never reasons; it only looks things up. Pick an atom to see which questions it passes through.</p>
+    <div class="btns" id="atomBtns" role="group" aria-label="Example atoms"></div>
+    <div class="two">
+      <div class="card">
+        <div class="ladder" id="ladder"></div>
+        <p>Result: <span id="ladderRes" class="result"></span></p>
+      </div>
+      <div class="card">
+        <h3>What each branch reads</h3>
+        <ul>
+          <li><b>pos</b>: uri triples of all atoms written directly in <code>given</code>, plus the types of the local objects.</li>
+          <li><b>neg</b>: the atom of every NOT scope in <code>given</code> that holds exactly one atom. The only source of false.</li>
+          <li><b>global lookup (T12)</b>: for objects that are not local, like ℝ, asserted statements anywhere in the graph. Statements inside some scope are skipped: they are hypotheses.</li>
+          <li><b>types (T5, T7)</b>: true if <code>o</code> is among the R4 and R30 classes of <code>s</code> or their R3 superclasses (upward). False only if a NOT in <code>given</code> excludes <code>o</code> or a superclass of <code>o</code>: <code>NOT (s R4 c0)</code> also rules out every subclass of c0 (downward). If both apply, true wins.</li>
+          <li><b>symmetry (T15)</b>: if the answer is unknown and <code>r</code> is marked R42 symmetrical, the same lookup runs once more for <code>o r s</code>.</li>
+        </ul>
+        <p class="cap">All lookups compare the whole triple, so <code>o</code> always matters outside the type branch.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="step" id="s3">
+  <div class="head"><span class="num">3</span><h2>Binding: try every combination</h2></div>
+  <div class="body">
+    <p><code>check</code> (l318) takes the product of the candidate lists: 1 × 1 × 2 × 2 = 4 bindings. For each it replaces the variables in all 11 setting atoms (7 written + 4 variable types) (<code>_bind</code>, l296) and asks <code>truth</code> for each.</p>
+    <pre><code>for combo in itertools.product(*cands):
+    binding = dict(zip(prop.variables, combo))
+    truths = [facts.truth(*_bind(a, binding)) for a in prop.setting]
+    if Truth.FALSE in truths:  continue              # does not fit
+    if truths.count(Truth.UNKNOWN) == 0:  matched.append(binding)
+    else:  remember the binding with the fewest unknowns   # partial</code></pre>
+    <div class="btns" id="bindBtns" role="group" aria-label="Bindings"></div>
+    <div class="card">
+      <p id="bindSummary"></p>
+      <div class="scroll"><table class="stack">
+        <thead><tr><th>setting atom (FNL)</th><th>after binding</th><th>truth</th><th>branch</th></tr></thead>
+        <tbody id="bindRows"></tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <h3>What happens with the outcomes</h3>
+      <ul>
+        <li>At least one binding fully matched: each matched binding goes on to step 4. Partial bindings are dropped silently.</li>
+        <li>None matched, but some partial: one result <span class="chip unknown">undecided</span>, listing the unknown setting atoms of the best partial binding.</li>
+        <li>Nothing at all (every binding had a false setting atom, or a variable had no candidates): one result <span class="chip none">out of scope</span>.</li>
+      </ul>
+      <p class="cap">For bijective l1623 the variable f gets both psi and psi_inv as full matches, since its setting does not tie f to anything specific. That is where the extra undecided result for psi_inv comes from.</p>
+    </div>
+  </div>
+</section>
+
+<section class="step" id="s4">
+  <div class="head"><span class="num">4</span><h2>Premise: evaluate under each matched binding</h2></div>
+  <div class="body">
+    <p><code>_evaluate_premise</code> (l359) looks up every plain premise atom with <code>truth</code>. Premise subscopes are handled by kind: a NOT with exactly one atom flips true and false (unknown stays unknown); any other scope counts as unknown. The diffeomorphism premise has three plain atoms and no subscopes.</p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>premise atom (FNL)</th><th>psi:=psi, psi_inv:=psi_inv</th><th>psi:=psi_inv, psi_inv:=psi</th><th>why</th></tr></thead>
+      <tbody id="premRows"></tbody>
+    </table></div>
+    <p class="note"><code>psi has property bijective</code> is unknown although bijective l1623 just derived it: derived atoms are never fed back into the facts (no chaining).</p>
+  </div>
+</section>
+
+<section class="step" id="s5">
+  <div class="head"><span class="num">5</span><h2>Verdict and derived atoms</h2></div>
+  <div class="body">
+    <p>The premise is read as one big AND. The rules, in order:</p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>premise truths</th><th>verdict</th><th>derived</th></tr></thead>
+      <tbody>
+        <tr><td data-l="premise truths">at least one false</td><td data-l="verdict"><span class="chip false">premise violated</span></td><td data-l="derived">definition with a one-atom assertion: <code>NOT assertion</code>. Otherwise nothing (a theorem says nothing when its premise fails).</td></tr>
+        <tr><td data-l="premise truths">all true</td><td data-l="verdict"><span class="chip true">applies</span></td><td data-l="derived">every assertion atom, positive</td></tr>
+        <tr><td data-l="premise truths">otherwise</td><td data-l="verdict"><span class="chip unknown">undecided</span></td><td data-l="derived">nothing</td></tr>
+      </tbody>
+    </table></div>
+    <p>Definitions are read as equivalences, which is why a violated premise can negate the assertion. Only one-atom assertions are negated: <code>NOT (A AND B)</code> does not say which part is false, so it cannot be stored as single negative atoms.</p>
+    <div class="card">
+      <h3>Diffeomorphism, both matched bindings</h3>
+      <pre><code>psi:=psi,     psi_inv:=psi_inv  →  premise violated  →  NOT (psi is secondary instance of diffeomorphism)
+psi:=psi_inv, psi_inv:=psi      →  premise violated  →  NOT (psi_inv is secondary instance of diffeomorphism)</code></pre>
+      <p class="cap">One false atom is enough; the unknown bijective atom does not matter.</p>
+    </div>
+  </div>
+</section>
+
+<section class="step" id="s6">
+  <div class="head"><span class="num">6</span><h2>Compare with 'claimed'</h2></div>
+  <div class="body">
+    <p><code>compare_with_claimed</code> (l407) is the first and only place that reads the <code>claimed</code> scope. Each claim (an atom, or a NOT with one atom) is matched against the derived atoms of all results.</p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>claim</th><th>status</th><th>derived by</th></tr></thead>
+      <tbody>
+        <tr><td data-l="claim" class="m">psi has property bijective</td><td data-l="status"><span class="chip true">confirmed</span></td><td data-l="derived by">bijective l1623</td></tr>
+        <tr><td data-l="claim" class="m">psi has property bijective</td><td data-l="status"><span class="chip true">confirmed</span></td><td data-l="derived by">bijective l5536 (duplicate definition)</td></tr>
+        <tr><td data-l="claim" class="m">NOT psi is secondary instance of diffeomorphism</td><td data-l="status"><span class="chip true">confirmed</span></td><td data-l="derived by">diffeomorphism l5602</td></tr>
+      </tbody>
+    </table></div>
+    <p class="cap">Same atom and same sign: confirmed. Same atom, other sign: CONTRADICTED. No matching derived atom: not derived. The psi_inv result from step 5 has no claim, so it does not show up here.</p>
+  </div>
+</section>
+
+</main>
+
+<script>
+{
+const R = "set of real numbers";
+const chip = t => `<span class="chip ${t}">${t}</span>`;
+
+// step 1: candidate grid
+const cand = [
+  ["psi", "local object", [0,0,1,1]],
+  ["psi_inv", "local object", [0,0,1,1]],
+  [R, "object of psi has domain ℝ", [1,1,0,0]],
+  ["injective", "object of psi has property injective", [0,0,0,0]],
+  ["surjective", "object of psi has property surjective", [0,0,0,0]],
+  ["continuous", "object of psi_inv has property continuous", [0,0,0,0]],
+];
+const heads = ["M", "N", "psi", "psi_inv"];
+document.getElementById("candRows").innerHTML = cand.map(([o, src, v]) =>
+  `<tr><td class="m">${o}</td><td>${src}</td>${v.map(x => `<td class="c">${x ? "✓" : "–"}</td>`).join("")}</tr>`).join("");
+
+// step 2: truth ladder
+const rungs = [
+  ["T2", "s is a literal (number, string)?"],
+  ["T4", "r is R4 or R30 (type atom)?"],
+  ["T5", "o among the classes of s, incl. R3 superclasses?"],
+  ["T7", "o or a superclass of o excluded by a NOT in given?"],
+  ["T8", "triple (s, r, o) in pos?"],
+  ["T10", "triple (s, r, o) in neg?"],
+  ["T12", "s is global and the graph asserts s r o unscoped?"],
+  ["T15", "r is symmetrical (R42)? then repeat for o r s"],
+];
+// path: list of [rung, answer]; res: final truth
+const atoms = [
+  {a: "psi has property injective", path: [["T2","no"],["T4","no"],["T8","yes"]], res: "true"},
+  {a: "ℝ has property open", path: [["T2","no"],["T4","no"],["T8","no"],["T10","no"],["T12","yes"]], res: "true"},
+  {a: "psi_inv has differentiability class 1", path: [["T2","no"],["T4","no"],["T8","no"],["T10","yes"]], res: "false"},
+  {a: "psi_inv has inverse mapping psi", path: [["T2","no"],["T4","no"],["T8","no"],["T10","no"],["T12","no"],["T15","yes: psi has inverse mapping psi_inv is in pos"]], res: "true"},
+  {a: "psi is instance of general function", path: [["T2","no"],["T4","yes"],["T5","yes"]], res: "true"},
+  {a: "psi is secondary instance of diffeomorphism", path: [["T2","no"],["T4","yes"],["T5","no"],["T7","no: given has no negative types"]], res: "unknown"},
+  {a: "psi has property bijective", path: [["T2","no"],["T4","no"],["T8","no"],["T10","no"],["T12","no"],["T15","no, not symmetrical"]], res: "unknown"},
+];
+const ladder = document.getElementById("ladder"), ladderRes = document.getElementById("ladderRes");
+const atomBtns = document.getElementById("atomBtns");
+atomBtns.innerHTML = atoms.map((x, i) => `<button type="button" id="atom${i}" data-i="${i}" aria-pressed="false">${x.a}</button>`).join("");
+const showAtom = i => {
+  const x = atoms[i], ans = Object.fromEntries(x.path);
+  ladder.innerHTML = rungs.map(([k, q]) =>
+    `<div class="rung ${k in ans ? "on" : ""}"><b>${k}</b><span>${q}</span><span class="ans">${ans[k] ? "→ " + ans[k] : ""}</span></div>`).join("");
+  ladderRes.innerHTML = chip(x.res);
+  atomBtns.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.i == i));
+};
+atomBtns.addEventListener("click", e => { const b = e.target.closest("button"); if (b) showAtom(+b.dataset.i); });
+showAtom(3);
+
+// step 3: binding explorer; setting atoms with FNL variables (types appended last, as in Proposition.read)
+const setting = [
+  ["M", "has property", "open"], ["N", "has property", "open"],
+  ["psi", "has domain", "M"], ["psi", "has codomain", "N"],
+  ["psi_inv", "has domain", "N"], ["psi_inv", "has codomain", "M"],
+  ["psi", "has inverse mapping", "psi_inv"],
+  ["M", "is instance of", "mathematical set"], ["N", "is instance of", "mathematical set"],
+  ["psi", "is instance of", "general function"], ["psi_inv", "is instance of", "general function"],
+];
+const bindings = [["psi","psi_inv"],["psi_inv","psi"],["psi","psi"],["psi_inv","psi_inv"]];
+const bindBtns = document.getElementById("bindBtns");
+bindBtns.innerHTML = bindings.map(([a, b], i) =>
+  `<button type="button" id="bind${i}" data-i="${i}" aria-pressed="false">psi:=${a}, psi_inv:=${b}</button>`).join("");
+const evalAtom = ([s, r, o], bd) => {
+  const B = v => ({M: "ℝ", N: "ℝ", psi: bd[0], psi_inv: bd[1]}[v] ?? v);
+  const bs = B(s), bo = B(o);
+  if (r === "is instance of") return [bs, r, bo, "true", "T5"];
+  if (r === "has property") return [bs, r, bo, "true", "T12 (global fact)"];
+  if (r === "has domain" || r === "has codomain") return [bs, r, bo, "true", "T8"];
+  // has inverse mapping: only psi -> psi_inv is stated
+  if (bs === "psi" && bo === "psi_inv") return [bs, r, bo, "true", "T8"];
+  if (bs === "psi_inv" && bo === "psi") return [bs, r, bo, "true", "T15 (symmetry)"];
+  return [bs, r, bo, "unknown", "T14, T15 no match"];
+};
+const showBind = i => {
+  const rows = setting.map(a => [a, evalAtom(a, bindings[i])]);
+  const nu = rows.filter(([, e]) => e[3] === "unknown").length;
+  document.getElementById("bindRows").innerHTML = rows.map(([a, e]) =>
+    `<tr><td data-l="FNL" class="m">${a.join(" ")}</td><td data-l="bound" class="m">${e.slice(0,3).join(" ")}</td><td data-l="truth">${chip(e[3])}</td><td data-l="branch">${e[4]}</td></tr>`).join("");
+  document.getElementById("bindSummary").innerHTML = nu === 0
+    ? `M:=ℝ, N:=ℝ. All 11 setting atoms true: <strong>matched</strong>, goes to step 4.`
+    : `M:=ℝ, N:=ℝ. ${nu} unknown setting atom, none false: <strong>partial</strong>. Dropped, because other bindings matched fully.`;
+  bindBtns.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.i == i));
+};
+bindBtns.addEventListener("click", e => { const b = e.target.closest("button"); if (b) showBind(+b.dataset.i); });
+showBind(0);
+
+// step 4: premise table
+const prem = [
+  ["psi has property bijective", ["unknown", "unknown"], "not in given; no chaining"],
+  ["psi has differentiability class 1", ["true", "false"], "pos / neg (roles swapped)"],
+  ["psi_inv has differentiability class 1", ["false", "true"], "neg / pos (roles swapped)"],
+];
+document.getElementById("premRows").innerHTML = prem.map(([a, [x, y], w]) =>
+  `<tr><td data-l="FNL" class="m">${a}</td><td data-l="psi:=psi">${chip(x)}</td><td data-l="psi:=psi_inv">${chip(y)}</td><td data-l="why">${w}</td></tr>`).join("");
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>
+{
+  const el = document.getElementById("outcomeChart");
+  if (window.mermaid && el && !el.dataset.processed) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+    mermaid.initialize({startOnLoad: false, theme: dark ? "dark" : "neutral", flowchart: {htmlLabels: true}});
+    mermaid.run({nodes: [el]});
+  }
+}
+</script>
+</body>
+</html>
